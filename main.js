@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import vertex from './shaders/vertex.glsl';
 import fragment from './shaders/fragment.glsl';
 
+import TEX2 from '/images/Sarazanmai.jpg'
 
 let scene, camera, renderer, width, height;
 
@@ -25,6 +26,12 @@ let sizes = {
 
 let webglImages = [];
 
+// Scroll
+let scrollY = 0;
+let currentScroll = 0;
+
+// create simple plane mesh
+
 // init
 
 camera = new THREE.PerspectiveCamera(50, sizes.width / sizes.height, 100, 1000);
@@ -36,7 +43,7 @@ scene = new THREE.Scene();
 
 function setMediaSize() {
   const images = [...document.querySelectorAll('[data-webgl-media]')];
-  const imageGeo = new THREE.PlaneGeometry(1, 1, 10, 10);
+  const imageGeo = new THREE.PlaneGeometry(1, 1, 200, 200);
 
   webglImages = images.map((img, i) => {
     img.style.opacity = 0;
@@ -47,7 +54,14 @@ function setMediaSize() {
       fragmentShader: fragment,
       uniforms: {
         time: { value: 0 },
-        uTexture: { value: new THREE.TextureLoader().load(img.src) }
+        uTexture1: { value: new THREE.TextureLoader().load(img.src) },
+        uTexture2: { value: new THREE.TextureLoader().load(TEX2) },
+        uMouse: { value: new THREE.Vector2(0, 0) },
+        uEnter: { value: 0 },
+        aspect: { value: new THREE.Vector2(width, height) },
+        pixels: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+        accel: { value: new THREE.Vector2(0.5, 2) },
+
       }
     })
     const mesh = new THREE.Mesh(imageGeo, imageMaterial);
@@ -55,6 +69,33 @@ function setMediaSize() {
     mesh.position.x = left - sizes.width / 2 + width / 2;
     mesh.position.y = -top + sizes.height / 2 - height / 2;
 
+    img.addEventListener('mousemove', (e) => {
+      const x = e.offsetX / width;
+      const y = 1. - e.offsetY / height;
+
+      gsap.to(imageMaterial.uniforms.uMouse.value, {
+        x,
+        y,
+        duration: 0.5
+      })
+    })
+
+    img.addEventListener('mouseenter', (e) => {
+      gsap.to(imageMaterial.uniforms.uEnter, {
+        value: 1,
+        duration: 2.0,
+        ease: "circ"
+      })
+    })
+
+
+    img.addEventListener('mouseleave', (e) => {
+      gsap.to(imageMaterial.uniforms.uEnter, {
+        value: 0,
+        duration: 2.0,
+        ease: "circ"
+      })
+    })
 
 
     scene.add(mesh);
@@ -100,10 +141,23 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
 });
 
+window.addEventListener('scroll', () => {
+  scrollY = window.scrollY;
+});
+
 function animate(time) {
+
+  // Smooth scrolling effect
+  currentScroll += (scrollY - currentScroll) * 0.1;
 
   webglImages.forEach((object, i) => {
     object.material.uniforms.time.value = time / 1000;
+
+    // Update mesh position based on scroll
+    const { top } = object.img.getBoundingClientRect();
+    const initialY = -top + sizes.height / 2 - object.mesh.scale.y / 2;
+
+    object.mesh.position.y = initialY + currentScroll;
   })
 
   renderer.render(scene, camera);
